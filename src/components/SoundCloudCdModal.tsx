@@ -102,11 +102,6 @@ export const CdDiscPlayer: React.FC<CdDiscPlayerProps> = ({
     null
   );
   const widgetReadyRef = useRef(false);
-  const isPlayingRef = useRef(isPlaying);
-
-  useEffect(() => {
-    isPlayingRef.current = isPlaying;
-  }, [isPlaying]);
 
   const normalizedUrl = useMemo(() => normalizeSoundCloudUrl(track.url), [track.url]);
   const validUrl = useMemo(() => isValidSoundCloudUrl(normalizedUrl), [normalizedUrl]);
@@ -143,7 +138,7 @@ export const CdDiscPlayer: React.FC<CdDiscPlayerProps> = ({
           if (cancelled) return;
           widgetReadyRef.current = true;
           onStatusChange?.('Sẵn sàng phát từ SoundCloud');
-          if (isPlayingRef.current) {
+          if (isPlaying) {
             widget.play();
           }
         });

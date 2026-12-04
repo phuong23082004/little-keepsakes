@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -54,12 +54,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
   const [book, setBook] = useState<KeepsakeBook | null>(null);
   const [entries, setEntries] = useState<FriendEntry[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [flipState, setFlipState] = useState<{
-    fromIdx: number;
-    toIdx: number;
-    dir: 'next' | 'prev';
-  } | null>(null);
-  const flipTimerRef = useRef<number | null>(null);
+  const [turnDirection, setTurnDirection] = useState<'next' | 'prev'>('next');
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [musicStatus, setMusicStatus] = useState('Sẵn sàng phát');
@@ -72,11 +67,6 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    if (flipTimerRef.current !== null) {
-      window.clearTimeout(flipTimerRef.current);
-      flipTimerRef.current = null;
-    }
-    setFlipState(null);
     setLoading(true);
     setGuardError(null);
     setIsPlaying(false);
@@ -97,56 +87,24 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
 
     return () => {
       cancelled = true;
-      if (flipTimerRef.current !== null) {
-        window.clearTimeout(flipTimerRef.current);
-        flipTimerRef.current = null;
-      }
     };
   }, [bookId]);
 
   const currentEntry = entries[currentIdx] ?? null;
-  const isFlipping = flipState !== null;
 
-  // Chuyển trang với hiệu ứng lật gáy 3D mượt (chống bấm dồn & tôn trọng prefers-reduced-motion)
-  const goToPage = useCallback(
-    (nextIdx: number, dir: 'next' | 'prev') => {
-      if (nextIdx < 0 || nextIdx >= entries.length || nextIdx === currentIdx) return;
-      if (flipTimerRef.current !== null) return;
-
-      const prevMusicUrl = entries[currentIdx]?.music?.url ?? null;
-      const nextMusicUrl = entries[nextIdx]?.music?.url ?? null;
-      if (!nextMusicUrl) {
-        setIsPlaying(false);
-        setMusicStatus('');
-      } else if (prevMusicUrl !== nextMusicUrl && !isPlaying) {
-        setMusicStatus('Sẵn sàng phát');
-      }
-
-      const prefersReducedMotion =
-        typeof window !== 'undefined' &&
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-      if (prefersReducedMotion) {
-        setCurrentIdx(nextIdx);
-        return;
-      }
-
-      const fromIdx = currentIdx;
-      setFlipState({ fromIdx, toIdx: nextIdx, dir });
-      setCurrentIdx(nextIdx);
-
-      flipTimerRef.current = window.setTimeout(() => {
-        flipTimerRef.current = null;
-        setFlipState(null);
-      }, 720);
-    },
-    [currentIdx, entries, isPlaying]
-  );
+  // Khi chuyển sang trang khác thì cập nhật trạng thái nhạc gọn gàng
+  const goToPage = (nextIdx: number, dir: 'next' | 'prev') => {
+    if (nextIdx < 0 || nextIdx >= entries.length) return;
+    setIsPlaying(false);
+    setMusicStatus('Sẵn sàng phát');
+    setTurnDirection(dir);
+    setCurrentIdx(nextIdx);
+  };
 
   // Hỗ trợ phím mũi tên Trái / Phải để lật trang
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (confirmDeleteEntry || showShareModal || flipTimerRef.current !== null) return;
+      if (confirmDeleteEntry || showShareModal) return;
       if (e.key === 'ArrowRight') {
         goToPage(currentIdx + 1, 'next');
       } else if (e.key === 'ArrowLeft') {
@@ -155,7 +113,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmDeleteEntry, showShareModal, currentIdx, goToPage]);
+  });
 
   const handleDownloadPng = async () => {
     if (!currentEntry || !book || isExporting) return;
@@ -231,7 +189,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
   }
 
   return (
-    <div className="min-h-dvh bg-[#DCECEE] flex flex-col overflow-x-clip">
+    <div className="min-h-dvh bg-[#DCECEE] flex flex-col">
       {/* Thanh trên cùng (tham chiếu 03 & 10) */}
       <header className="h-14 sm:h-16 bg-[#FAF6F2] border-b border-[#E8DDD3] px-3 sm:px-6 flex items-center justify-between gap-2 shrink-0 sticky top-0 z-30">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -331,106 +289,36 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                   <Heart className="w-5 h-5 text-[#B88688] mt-1" />
                 </div>
 
-                {/* Cột giữa: 1 trang đơn 3:4 kèm gáy sổ nhẹ bên trái & hiệu ứng lật vở 3D */}
+                {/* Cột giữa: 1 trang đơn 3:4 kèm gáy sổ nhẹ bên trái & hiệu ứng lật trang */}
                 <div className="flex flex-col items-center">
                   <p className="lg:hidden text-[11px] font-semibold uppercase tracking-wider text-[#5E737A] mb-2">
                     Trang gửi từ {currentEntry.senderName} ·{' '}
                     {formatViDate(currentEntry.createdAt)}
                   </p>
 
-                  <div className="book-3d-stage relative">
-                    {/* Lớp trang nền (dưới tờ đang lật) */}
-                    {(() => {
-                      const baseIdx = flipState
-                        ? flipState.dir === 'next'
-                          ? flipState.toIdx
-                          : flipState.fromIdx
-                        : currentIdx;
-                      const baseEntry = entries[baseIdx] ?? currentEntry;
-                      return (
-                        <div className="relative rounded-[4px] shadow-[4px_4px_0_#FAF6F2,5px_5px_0_#DDD2C7,9px_9px_0_#F7F1EB,10px_10px_0_#D8CCC0,0_18px_38px_rgba(67,58,51,0.16)]">
-                          {/* Gáy sách tinh tế ở cạnh trái trang đơn */}
-                          <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-gradient-to-r from-[#433A33]/15 via-[#433A33]/5 to-transparent border-r border-[#433A33]/[0.06] z-20 rounded-l-[4px]"
-                          />
-                          <ScrapbookCanvas
-                            page={baseEntry.page}
-                            pageNumber={baseIdx + 1}
-                            mode="preview"
-                            zoom={100}
-                            selectedId={null}
-                            onSelect={() => {}}
-                            onUpdateItem={() => {}}
-                            onDeleteItem={() => {}}
-                            onReorderItem={() => {}}
-                            onDropCatalogAsset={() => {}}
-                          />
-                          {flipState && (
-                            <div
-                              aria-hidden="true"
-                              className={`pointer-events-none absolute inset-0 rounded-[4px] bg-gradient-to-t from-[#433A33]/[0.18] via-[#433A33]/[0.12] to-transparent z-20 ${
-                                flipState.dir === 'next'
-                                  ? 'animate-book-under-reveal'
-                                  : 'animate-book-under-cover'
-                              }`}
-                            />
-                          )}
-                        </div>
-                      );
-                    })()}
-
-                    {/* Tờ giấy 3D lật hất từ mép dưới vòng lên trên */}
-                    {flipState && (() => {
-                      const leafIdx =
-                        flipState.dir === 'next' ? flipState.fromIdx : flipState.toIdx;
-                      const leafEntry = entries[leafIdx];
-                      if (!leafEntry) return null;
-
-                      return (
-                        <div
-                          key={`leaf-${flipState.dir}-${flipState.fromIdx}-${flipState.toIdx}`}
-                          className={`book-leaf pointer-events-none absolute inset-0 z-30 ${
-                            flipState.dir === 'next'
-                              ? 'animate-book-flip-next'
-                              : 'animate-book-flip-prev'
-                          }`}
-                        >
-                          {/* Mặt trước tờ giấy kèm ánh cong & bóng mềm dọc mép lật */}
-                          <div className="book-leaf-face absolute inset-0 rounded-[4px] shadow-[0_16px_32px_rgba(67,58,51,0.18)] overflow-hidden">
-                            <div
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-gradient-to-r from-[#433A33]/18 via-[#433A33]/6 to-transparent border-r border-[#433A33]/[0.08] z-20 rounded-l-[4px]"
-                            />
-                            <ScrapbookCanvas
-                              page={leafEntry.page}
-                              pageNumber={leafIdx + 1}
-                              mode="preview"
-                              zoom={100}
-                              selectedId={null}
-                              onSelect={() => {}}
-                              onUpdateItem={() => {}}
-                              onDeleteItem={() => {}}
-                              onReorderItem={() => {}}
-                              onDropCatalogAsset={() => {}}
-                            />
-                            <div
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-0 z-30 animate-book-leaf-sheen"
-                            />
-                          </div>
-
-                          {/* Mặt sau tờ giấy (#F2E4D9 kèm bóng đổ dọc mép trên/dưới khi lật lên) */}
-                          <div
-                            aria-hidden="true"
-                            className="book-leaf-back absolute inset-0 rounded-[4px] border border-[#DFD1C4] shadow-[0_14px_30px_rgba(67,58,51,0.16)] overflow-hidden"
-                          >
-                            <div className="absolute inset-x-0 top-0 h-7 bg-gradient-to-b from-[#433A33]/18 via-[#433A33]/6 to-transparent" />
-                            <div className="absolute inset-4 rounded border border-dashed border-[#433A33]/10" />
-                          </div>
-                        </div>
-                      );
-                    })()}
+                  <div
+                    key={currentEntry.id}
+                    className={`relative rounded-[4px] shadow-[4px_4px_0_#FAF6F2,5px_5px_0_#DDD2C7,9px_9px_0_#F7F1EB,10px_10px_0_#D8CCC0,0_18px_38px_rgba(67,58,51,0.16)] ${
+                      turnDirection === 'next' ? 'animate-page-next' : 'animate-page-prev'
+                    }`}
+                  >
+                    {/* Gáy sách tinh tế ở cạnh trái trang đơn */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-gradient-to-r from-[#433A33]/15 via-[#433A33]/5 to-transparent border-r border-[#433A33]/[0.06] z-40 rounded-l-[4px]"
+                    />
+                    <ScrapbookCanvas
+                      page={currentEntry.page}
+                      pageNumber={currentIdx + 1}
+                      mode="preview"
+                      zoom={100}
+                      selectedId={null}
+                      onSelect={() => {}}
+                      onUpdateItem={() => {}}
+                      onDeleteItem={() => {}}
+                      onReorderItem={() => {}}
+                      onDropCatalogAsset={() => {}}
+                    />
                   </div>
                 </div>
 
@@ -444,7 +332,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                     <div className="w-full bg-[#FAF6F2] rounded-3xl border border-[#E5D9CE] shadow-[0_12px_30px_rgba(67,58,51,0.10)] p-3.5 sm:p-4 flex items-center gap-3.5">
                       <div className="shrink-0">
                         <CdDiscPlayer
-                          key={currentEntry.music.url || currentEntry.id}
+                          key={currentEntry.id}
                           track={currentEntry.music}
                           size="sm"
                           isPlaying={isPlaying}
@@ -505,7 +393,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                 <div className="w-full sm:w-auto inline-flex items-center justify-between sm:justify-center bg-[#FAF6F2] rounded-full border border-[#E5D9CE] shadow-xs px-3 py-1.5 gap-3 text-xs sm:text-sm text-[#433A33]">
                   <button
                     type="button"
-                    disabled={currentIdx === 0 || isFlipping}
+                    disabled={currentIdx === 0}
                     onClick={() => goToPage(currentIdx - 1, 'prev')}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full hover:bg-[#DCECEE]/70 disabled:opacity-35 font-medium cursor-pointer disabled:cursor-not-allowed transition-colors"
                   >
@@ -519,7 +407,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
 
                   <button
                     type="button"
-                    disabled={currentIdx >= entries.length - 1 || isFlipping}
+                    disabled={currentIdx >= entries.length - 1}
                     onClick={() => goToPage(currentIdx + 1, 'next')}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full hover:bg-[#DCECEE]/70 disabled:opacity-35 font-medium cursor-pointer disabled:cursor-not-allowed transition-colors"
                   >
@@ -531,9 +419,9 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                 <div className="flex items-center justify-center gap-2.5 w-full sm:w-auto">
                   <button
                     type="button"
-                    disabled={isExporting || isFlipping}
+                    disabled={isExporting}
                     onClick={() => void handleDownloadPng()}
-                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 bg-[#FAF6F2] hover:bg-white disabled:opacity-60 text-xs sm:text-sm font-medium text-[#433A33] px-4 py-2.5 rounded-full border border-[#E2D6CA] shadow-2xs cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 bg-[#FAF6F2] hover:bg-white disabled:opacity-60 text-xs sm:text-sm font-medium text-[#433A33] px-4 py-2.5 rounded-full border border-[#E2D6CA] shadow-2xs cursor-pointer transition-colors"
                   >
                     <Download className="w-4 h-4 text-[#65B2D6]" />
                     {isExporting ? 'Đang tải PNG...' : 'Tải trang PNG'}
@@ -541,9 +429,8 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
 
                   <button
                     type="button"
-                    disabled={isFlipping}
                     onClick={() => setConfirmDeleteEntry(currentEntry)}
-                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 bg-[#FAF6F2] hover:bg-[#FCEAEA] disabled:opacity-50 text-xs sm:text-sm font-medium text-[#C45E5E] px-4 py-2.5 rounded-full border border-[#E8D5D5] shadow-2xs cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 bg-[#FAF6F2] hover:bg-[#FCEAEA] text-xs sm:text-sm font-medium text-[#C45E5E] px-4 py-2.5 rounded-full border border-[#E8D5D5] shadow-2xs cursor-pointer transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                     Xóa trang
