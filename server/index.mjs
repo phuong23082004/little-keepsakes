@@ -225,45 +225,23 @@ function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(derived, expected);
 }
 
-// Dữ liệu mẫu khởi tạo lần đầu
-async function seedInitialData() {
-  const row = await db.get('SELECT COUNT(*) AS cnt FROM owners');
-  if (Number(row?.cnt ?? 0) > 0) return;
-
-  const ownerId = 'owner-demo';
-  const now = new Date().toISOString();
-  await db.run(
-    'INSERT INTO owners (id, name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)',
-    ownerId,
-    'Minh Anh',
-    'minhanh@example.com',
-    hashPassword('123456'),
-    now
-  );
+// Xóa tài khoản mẫu cũ (nếu từng tồn tại trên DB cũ) để mọi người dùng bắt buộc tự đăng ký
+async function purgeDemoOwnerAccount() {
+  const done = await db.get("SELECT value FROM meta WHERE key = 'seed_version'");
+  if (done?.value === 'v3-no-demo-owner') return;
 
   await db.run(
-    'INSERT INTO books (id, slug, owner_id, owner_name, title, subtitle, backdrop_color, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    'book-summer',
-    'mua-he-con-mai',
-    ownerId,
-    'Minh Anh',
-    'Mùa hè còn mãi.',
-    'Những khoảnh khắc nắng vàng cùng hội bạn thân',
-    '#DCECEE',
-    '2026-06-15T10:00:00.000Z'
+    "DELETE FROM owners WHERE id = 'owner-demo' OR LOWER(email) = 'minhanh@example.com'"
   );
+  await db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('seed_version', 'v3-no-demo-owner')");
+}
 
-  await db.run(
-    'INSERT INTO books (id, slug, owner_id, owner_name, title, subtitle, backdrop_color, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    'book-letters',
-    'nhung-la-thu-gui-ha',
-    ownerId,
-    'Minh Anh',
-    'Những lá thư gửi Hạ',
-    'Cuốn sổ lưu bút sinh nhật đầy ắp yêu thương',
-    '#EFE6DE',
-    '2026-08-02T09:00:00.000Z'
-  );
+// Tạo bộ 3 cuốn sổ mẫu riêng cho chủ sổ mới khi đăng ký tài khoản
+async function seedStarterCatalogForNewOwner(ownerId, ownerName) {
+  const tag = crypto.randomBytes(4).toString('hex');
+  const bookSummerId = `book-summer-${tag}`;
+  const bookLettersId = `book-letters-${tag}`;
+  const bookYouthId = `book-youth-${tag}`;
 
   const sampleBeachSvg = `data:image/svg+xml;utf8,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 320"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#DCECEE"/><stop offset="100%" stop-color="#B8DCEA"/></linearGradient><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#65B2D6"/><stop offset="100%" stop-color="#4A92B5"/></linearGradient><linearGradient id="sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F2E4D9"/><stop offset="100%" stop-color="#E4CDBB"/></linearGradient></defs><rect width="400" height="165" fill="url(#sky)"/><circle cx="315" cy="58" r="24" fill="#FFF7DF" opacity="0.9"/><rect y="160" width="400" height="72" fill="url(#sea)"/><path d="M0 228 Q100 218 200 228 T400 226 L400 320 L0 320 Z" fill="url(#sand)"/><path d="M25 225 Q120 215 215 225 T395 223" stroke="#FFFFFF" stroke-width="3" fill="none" opacity="0.7"/></svg>`
@@ -487,18 +465,67 @@ async function seedInitialData() {
     ],
   };
 
+  const sampleMountainSvg = `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#DCECEE"/><stop offset="100%" stop-color="#F2E4D9"/></linearGradient></defs><rect width="400" height="300" fill="url(#s)"/><path d="M0 215 L100 120 L210 195 L305 110 L400 190 L400 300 L0 300 Z" fill="#89B4C4" opacity="0.7"/><path d="M0 245 L140 175 L255 230 L400 185 L400 300 L0 300 Z" fill="#65B2D6" opacity="0.45"/><circle cx="310" cy="64" r="22" fill="#FFF7DF"/></svg>`
+  )}`;
+
+  const sampleSchoolSvg = `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F2E4D9"/><stop offset="100%" stop-color="#DCECEE"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><rect x="75" y="120" width="250" height="120" rx="8" fill="#FFFDF9" stroke="#D5C7B8" stroke-width="3"/><polygon points="55,125 200,60 345,125" fill="#E0A59B"/><rect x="175" y="175" width="50" height="65" rx="4" fill="#65B2D6" opacity="0.75"/><circle cx="200" cy="100" r="14" fill="#FFF6DC"/></svg>`
+  )}`;
+
+  const bookSql =
+    'INSERT INTO books (id, slug, owner_id, owner_name, title, subtitle, backdrop_color, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
   const entrySql =
     'INSERT INTO entries (id, book_id, sender_name, message, page_json, music_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)';
 
-  await db.batch([
+  const queuedStatements = [
+    {
+      sql: bookSql,
+      params: [
+        bookSummerId,
+        `mua-he-con-mai-${tag}`,
+        ownerId,
+        ownerName,
+        'Mùa hè còn mãi.',
+        'Những khoảnh khắc nắng vàng cùng hội bạn thân',
+        '#DCECEE',
+        '2026-06-15T10:00:00.000Z',
+      ],
+    },
+    {
+      sql: bookSql,
+      params: [
+        bookLettersId,
+        `nhung-la-thu-gui-ha-${tag}`,
+        ownerId,
+        ownerName,
+        'Những lá thư gửi Hạ',
+        'Cuốn sổ lưu bút sinh nhật đầy ắp yêu thương',
+        '#EFE6DE',
+        '2026-08-02T09:00:00.000Z',
+      ],
+    },
+    {
+      sql: bookSql,
+      params: [
+        bookYouthId,
+        `ky-yeu-thanh-xuan-12a1-${tag}`,
+        ownerId,
+        ownerName,
+        'Kỷ yếu thanh xuân 12A1',
+        'Những ngày cuối cấp đầy tiếng cười dưới sân trường',
+        '#F2E2E4',
+        '2026-05-20T08:00:00.000Z',
+      ],
+    },
     {
       sql: entrySql,
       params: [
-        'entry-seed-1',
-        'book-summer',
+        `entry-${tag}-1`,
+        bookSummerId,
         'Thảo Vy',
         'Cảm ơn cậu vì một mùa hè rực rỡ nhất!',
-        JSON.stringify(pageOne),
+        JSON.stringify({ ...pageOne, id: `page-${tag}-1` }),
         JSON.stringify({
           url: 'https://soundcloud.com/lofi-girl-328882353/1-am-study-session',
           title: 'Gió mùa hè — những ngày êm đềm',
@@ -510,11 +537,11 @@ async function seedInitialData() {
     {
       sql: entrySql,
       params: [
-        'entry-seed-2',
-        'book-summer',
+        `entry-${tag}-2`,
+        bookSummerId,
         'Hoàng Nam',
         'Chúc tụi mình mãi giữ được sự vô tư như bây giờ nhé.',
-        JSON.stringify(pageTwo),
+        JSON.stringify({ ...pageTwo, id: `page-${tag}-2` }),
         JSON.stringify({
           url: 'https://soundcloud.com/monstercat/sets/monstercat-lofi',
           title: 'Chiều nắng nhẹ trên đồi thông',
@@ -526,57 +553,37 @@ async function seedInitialData() {
     {
       sql: entrySql,
       params: [
-        'entry-seed-3',
-        'book-letters',
+        `entry-${tag}-3`,
+        bookLettersId,
         'Khánh Linh',
         'Chúc mừng sinh nhật tuổi mới thật nhiều niềm vui!',
-        JSON.stringify(pageThree),
+        JSON.stringify({ ...pageThree, id: `page-${tag}-3` }),
         null,
         '2026-08-03T11:30:00.000Z',
       ],
     },
-  ]);
-}
-
-async function upgradeRichSampleCatalog() {
-  const done = await db.get("SELECT value FROM meta WHERE key = 'seed_version'");
-  if (done?.value === 'v2') return;
-
-  const demoOwner = await db.get('SELECT id FROM owners WHERE id = ?', 'owner-demo');
-  if (!demoOwner) {
-    await db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('seed_version', 'v2')");
-    return;
-  }
-
-  const sampleMountainSvg = `data:image/svg+xml;utf8,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#DCECEE"/><stop offset="100%" stop-color="#F2E4D9"/></linearGradient></defs><rect width="400" height="300" fill="url(#s)"/><path d="M0 215 L100 120 L210 195 L305 110 L400 190 L400 300 L0 300 Z" fill="#89B4C4" opacity="0.7"/><path d="M0 245 L140 175 L255 230 L400 185 L400 300 L0 300 Z" fill="#65B2D6" opacity="0.45"/><circle cx="310" cy="64" r="22" fill="#FFF7DF"/></svg>`
-  )}`;
-
-  const sampleSchoolSvg = `data:image/svg+xml;utf8,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F2E4D9"/><stop offset="100%" stop-color="#DCECEE"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><rect x="75" y="120" width="250" height="120" rx="8" fill="#FFFDF9" stroke="#D5C7B8" stroke-width="3"/><polygon points="55,125 200,60 345,125" fill="#E0A59B"/><rect x="175" y="175" width="50" height="65" rx="4" fill="#65B2D6" opacity="0.75"/><circle cx="200" cy="100" r="14" fill="#FFF6DC"/></svg>`
-  )}`;
-
-  const queuedStatements = [
-    {
-      sql: 'INSERT OR IGNORE INTO books (id, slug, owner_id, owner_name, title, subtitle, backdrop_color, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      params: [
-        'book-youth',
-        'ky-yeu-thanh-xuan-12a1',
-        'owner-demo',
-        'Minh Anh',
-        'Kỷ yếu thanh xuân 12A1',
-        'Những ngày cuối cấp đầy tiếng cười dưới sân trường',
-        '#F2E2E4',
-        '2026-05-20T08:00:00.000Z',
-      ],
-    },
   ];
 
+  const bookIdMap = {
+    'book-summer': bookSummerId,
+    'book-letters': bookLettersId,
+    'book-youth': bookYouthId,
+  };
+  let seq = 3;
   const insertIgnore = {
-    run: (...params) => {
+    run: (_seedId, rawBookId, senderName, message, pageJson, musicJson, createdAt) => {
+      seq += 1;
       queuedStatements.push({
-        sql: 'INSERT OR IGNORE INTO entries (id, book_id, sender_name, message, page_json, music_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        params,
+        sql: entrySql,
+        params: [
+          `entry-${tag}-${seq}`,
+          bookIdMap[rawBookId] || rawBookId,
+          senderName,
+          message,
+          pageJson,
+          musicJson,
+          createdAt,
+        ],
       });
     },
   };
@@ -1005,17 +1012,12 @@ async function upgradeRichSampleCatalog() {
     '2026-05-22T14:30:00.000Z'
   );
 
-  queuedStatements.push({
-    sql: "INSERT OR REPLACE INTO meta (key, value) VALUES ('seed_version', 'v2')",
-    params: [],
-  });
   await db.batch(queuedStatements);
 }
 
 async function initDatabase() {
   await ensureSchema();
-  await seedInitialData();
-  await upgradeRichSampleCatalog();
+  await purgeDemoOwnerAccount();
 }
 
 function sendJson(res, status, data) {
@@ -1216,6 +1218,7 @@ const server = http.createServer(async (req, res) => {
         ownerId,
         now
       );
+      await seedStarterCatalogForNewOwner(ownerId, name);
       sendJson(res, 201, { token, owner: { id: ownerId, name, email } });
       return;
     }

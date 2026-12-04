@@ -39,47 +39,8 @@ export function getActiveStorageBackend(): 'sqlite-api' | 'local-fallback' {
   return activeBackend;
 }
 
-const SEED_OWNERS: OwnerAccount[] = [
-  {
-    id: 'owner-demo',
-    name: 'Minh Anh',
-    email: 'minhanh@example.com',
-    password: '123456',
-  },
-];
-
-const SEED_BOOKS: KeepsakeBook[] = [
-  {
-    id: 'book-summer',
-    slug: 'mua-he-con-mai',
-    ownerId: 'owner-demo',
-    ownerName: 'Minh Anh',
-    title: 'Mùa hè còn mãi.',
-    subtitle: 'Những khoảnh khắc nắng vàng cùng hội bạn thân',
-    backdropColor: '#DCECEE',
-    createdAt: '2026-06-15T10:00:00.000Z',
-  },
-  {
-    id: 'book-letters',
-    slug: 'nhung-la-thu-gui-ha',
-    ownerId: 'owner-demo',
-    ownerName: 'Minh Anh',
-    title: 'Những lá thư gửi Hạ',
-    subtitle: 'Cuốn sổ lưu bút sinh nhật đầy ắp yêu thương',
-    backdropColor: '#EFE6DE',
-    createdAt: '2026-08-02T09:00:00.000Z',
-  },
-  {
-    id: 'book-youth',
-    slug: 'ky-yeu-thanh-xuan-12a1',
-    ownerId: 'owner-demo',
-    ownerName: 'Minh Anh',
-    title: 'Kỷ yếu thanh xuân 12A1',
-    subtitle: 'Những ngày cuối cấp đầy tiếng cười dưới sân trường',
-    backdropColor: '#F2E2E4',
-    createdAt: '2026-05-20T08:00:00.000Z',
-  },
-];
+const SEED_OWNERS: OwnerAccount[] = [];
+const SEED_BOOKS: KeepsakeBook[] = [];
 
 const SAMPLE_MOUNTAIN_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#DCECEE"/><stop offset="100%" stop-color="#F2E4D9"/></linearGradient></defs><rect width="400" height="300" fill="url(#s)"/><path d="M0 215 L100 120 L210 195 L305 110 L400 190 L400 300 L0 300 Z" fill="#89B4C4" opacity="0.7"/><path d="M0 245 L140 175 L255 230 L400 185 L400 300 L0 300 Z" fill="#65B2D6" opacity="0.45"/><circle cx="310" cy="64" r="22" fill="#FFF7DF"/></svg>`
@@ -89,8 +50,65 @@ const SAMPLE_SCHOOL_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F2E4D9"/><stop offset="100%" stop-color="#DCECEE"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><rect x="75" y="120" width="250" height="120" rx="8" fill="#FFFDF9" stroke="#D5C7B8" stroke-width="3"/><polygon points="55,125 200,60 345,125" fill="#E0A59B"/><rect x="175" y="175" width="50" height="65" rx="4" fill="#65B2D6" opacity="0.75"/><circle cx="200" cy="100" r="14" fill="#FFF6DC"/></svg>`
 )}`;
 
-function createSeedEntries(): FriendEntry[] {
+function createStarterBundleForOwner(
+  ownerId: string,
+  ownerName: string
+): { books: KeepsakeBook[]; entries: FriendEntry[] } {
+  const tag = Math.random().toString(36).slice(2, 8);
+  const bookSummerId = `book-summer-${tag}`;
+  const bookLettersId = `book-letters-${tag}`;
+  const bookYouthId = `book-youth-${tag}`;
   const samplePages = createInitialPages();
+
+  const books: KeepsakeBook[] = [
+    {
+      id: bookSummerId,
+      slug: `mua-he-con-mai-${tag}`,
+      ownerId,
+      ownerName,
+      title: 'Mùa hè còn mãi.',
+      subtitle: 'Những khoảnh khắc nắng vàng cùng hội bạn thân',
+      backdropColor: '#DCECEE',
+      createdAt: '2026-06-15T10:00:00.000Z',
+    },
+    {
+      id: bookLettersId,
+      slug: `nhung-la-thu-gui-ha-${tag}`,
+      ownerId,
+      ownerName,
+      title: 'Những lá thư gửi Hạ',
+      subtitle: 'Cuốn sổ lưu bút sinh nhật đầy ắp yêu thương',
+      backdropColor: '#EFE6DE',
+      createdAt: '2026-08-02T09:00:00.000Z',
+    },
+    {
+      id: bookYouthId,
+      slug: `ky-yeu-thanh-xuan-12a1-${tag}`,
+      ownerId,
+      ownerName,
+      title: 'Kỷ yếu thanh xuân 12A1',
+      subtitle: 'Những ngày cuối cấp đầy tiếng cười dưới sân trường',
+      backdropColor: '#F2E2E4',
+      createdAt: '2026-05-20T08:00:00.000Z',
+    },
+  ];
+
+  const rawEntries = createSeedEntriesRaw(samplePages);
+  const bookIdMap: Record<string, string> = {
+    'book-summer': bookSummerId,
+    'book-letters': bookLettersId,
+    'book-youth': bookYouthId,
+  };
+  const entries: FriendEntry[] = rawEntries.map((item, idx) => ({
+    ...item,
+    id: `entry-${tag}-${idx + 1}`,
+    bookId: bookIdMap[item.bookId] || item.bookId,
+  }));
+
+  return { books, entries };
+}
+
+function createSeedEntriesRaw(samplePages: ScrapbookPage[]): FriendEntry[] {
   return [
     {
       id: 'entry-seed-1',
@@ -655,25 +673,36 @@ function ensureLocalSeedData(): void {
     writeJson(STORAGE_KEYS.BOOKS, SEED_BOOKS);
   }
   if (!localStorage.getItem(STORAGE_KEYS.ENTRIES)) {
-    writeJson(STORAGE_KEYS.ENTRIES, createSeedEntries());
+    writeJson(STORAGE_KEYS.ENTRIES, []);
   }
 
-  if (localStorage.getItem(STORAGE_KEYS.SEED_VERSION) !== 'v2') {
-    const existingBooks = readJson<KeepsakeBook[]>(STORAGE_KEYS.BOOKS, []);
-    const bookIds = new Set(existingBooks.map((b) => b.id));
-    const missingBooks = SEED_BOOKS.filter((b) => !bookIds.has(b.id));
-    if (missingBooks.length > 0) {
-      writeJson(STORAGE_KEYS.BOOKS, [...existingBooks, ...missingBooks]);
+  if (localStorage.getItem(STORAGE_KEYS.SEED_VERSION) !== 'v3-no-demo-owner') {
+    const existingOwners = readJson<OwnerAccount[]>(STORAGE_KEYS.OWNERS, []);
+    const filteredOwners = existingOwners.filter(
+      (o) => o.id !== 'owner-demo' && o.email.toLowerCase() !== 'minhanh@example.com'
+    );
+    writeJson(STORAGE_KEYS.OWNERS, filteredOwners);
+
+    if (localStorage.getItem(STORAGE_KEYS.SESSION) === 'owner-demo') {
+      localStorage.removeItem(STORAGE_KEYS.SESSION);
     }
+
+    const existingBooks = readJson<KeepsakeBook[]>(STORAGE_KEYS.BOOKS, []);
+    const removedBookIds = new Set(
+      existingBooks.filter((b) => b.ownerId === 'owner-demo').map((b) => b.id)
+    );
+    writeJson(
+      STORAGE_KEYS.BOOKS,
+      existingBooks.filter((b) => b.ownerId !== 'owner-demo')
+    );
 
     const existingEntries = readJson<FriendEntry[]>(STORAGE_KEYS.ENTRIES, []);
-    const entryIds = new Set(existingEntries.map((e) => e.id));
-    const missingEntries = createSeedEntries().filter((e) => !entryIds.has(e.id));
-    if (missingEntries.length > 0) {
-      writeJson(STORAGE_KEYS.ENTRIES, [...existingEntries, ...missingEntries]);
-    }
+    writeJson(
+      STORAGE_KEYS.ENTRIES,
+      existingEntries.filter((e) => !removedBookIds.has(e.bookId))
+    );
 
-    localStorage.setItem(STORAGE_KEYS.SEED_VERSION, 'v2');
+    localStorage.setItem(STORAGE_KEYS.SEED_VERSION, 'v3-no-demo-owner');
   }
 }
 
@@ -815,6 +844,11 @@ export async function signUpOwner(
     password,
   };
   writeJson(STORAGE_KEYS.OWNERS, [...owners, newOwner]);
+  const starter = createStarterBundleForOwner(newOwner.id, newOwner.name);
+  const existingBooks = readJson<KeepsakeBook[]>(STORAGE_KEYS.BOOKS, []);
+  const existingEntries = readJson<FriendEntry[]>(STORAGE_KEYS.ENTRIES, []);
+  writeJson(STORAGE_KEYS.BOOKS, [...starter.books, ...existingBooks]);
+  writeJson(STORAGE_KEYS.ENTRIES, [...existingEntries, ...starter.entries]);
   localStorage.setItem(STORAGE_KEYS.SESSION, newOwner.id);
   return { ok: true, owner: newOwner };
 }
