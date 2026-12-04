@@ -55,8 +55,8 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
 
   const [authTab, setAuthTab] = useState<'signin' | 'signup'>('signin');
   const [nameInput, setNameInput] = useState('');
-  const [emailInput, setEmailInput] = useState('minhanh@example.com');
-  const [passwordInput, setPasswordInput] = useState('123456');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -106,6 +106,10 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (authSubmitting) return;
+    if (!emailInput.trim() || !passwordInput) {
+      setAuthError('Vui lòng nhập đầy đủ địa chỉ email và mật khẩu.');
+      return;
+    }
     setAuthError(null);
     setAuthSubmitting(true);
     try {
@@ -168,7 +172,7 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
     const promptSignIn = () => {
       const emailEl = document.getElementById('owner-email') as HTMLInputElement | null;
       emailEl?.focus();
-      onNotify('Hãy đăng nhập hoặc bấm "Dùng nhanh tài khoản mẫu" để mở & quản lý sổ.');
+      onNotify('Vui lòng đăng nhập hoặc đăng ký tài khoản chủ sổ để mở & quản lý sổ.');
     };
 
     const previewBooks = [
@@ -354,7 +358,9 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        onNotify('Tài khoản mẫu: minhanh@example.com / mật khẩu: 123456')
+                        onNotify(
+                          'Nếu quên thông tin đăng nhập, bạn có thể tạo tài khoản chủ sổ mới ở thẻ Đăng ký.'
+                        )
                       }
                       className="text-[#2F6A85] hover:underline cursor-pointer"
                     >
@@ -386,7 +392,7 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
                   </button>
                 </form>
 
-                <div className="mt-4 pt-3.5 border-t border-[#EAE0D7] text-center space-y-1.5">
+                <div className="mt-4 pt-3.5 border-t border-[#EAE0D7] text-center">
                   <p className="text-[11px] text-[#84786E]">
                     {authTab === 'signin' ? 'Lần đầu ghé thăm?' : 'Đã có tài khoản?'}{' '}
                     <button
@@ -400,20 +406,6 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
                       {authTab === 'signin' ? 'Tạo tài khoản mới' : 'Quay lại đăng nhập'}
                     </button>
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void signInOwner('minhanh@example.com', '123456').then((res) => {
-                        if (res.ok) {
-                          setOwner(res.owner);
-                          onNotify('Đã vào kệ lưu bút mẫu (Minh Anh)!');
-                        }
-                      });
-                    }}
-                    className="text-[11px] font-medium text-[#65B2D6] hover:underline cursor-pointer"
-                  >
-                    Dùng nhanh tài khoản mẫu (minhanh@example.com) →
-                  </button>
                 </div>
               </div>
             </div>
@@ -554,7 +546,12 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              void signOutOwner().then(() => setOwner(null));
+              void signOutOwner().then(() => {
+                setOwner(null);
+                setEmailInput('');
+                setPasswordInput('');
+                setAuthError(null);
+              });
             }}
             className="inline-flex items-center gap-1 text-xs font-medium text-[#84786E] hover:text-[#C45E5E] px-2.5 py-1.5 rounded-lg hover:bg-[#FCEAEA]/60 cursor-pointer transition-colors"
           >
