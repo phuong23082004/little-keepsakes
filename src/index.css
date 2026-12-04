@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #F2E4D9;
+  --color-cream-soft: #FAF5F0;
+  --color-icy: #DCECEE;
+  --color-sky: #65B2D6;
+  --color-sky-dark: #4F9BBF;
+  --color-ink: #433A33;
+  --color-ink-muted: #84786E;
+
+  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Lora", Georgia, serif;
+  --font-handwriting: "Mali", "Patrick Hand", cursive;
+  --font-script: "Dancing Script", "Mali", cursive;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: var(--color-cream);
+  }
+}
+
+/* Các mẫu nền giấy 3:4 */
+.paper-plain {
+  background-color: #ffffff;
+}
+
+.paper-cream {
+  background-color: #F2E4D9;
+  background-image: radial-gradient(rgba(132, 120, 110, 0.06) 0.75px, transparent 0.75px);
+  background-size: 14px 14px;
+}
+
+.paper-grid {
+  background-color: #F6FAFC;
+  background-image:
+    linear-gradient(to right, rgba(101, 178, 214, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(101, 178, 214, 0.16) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.paper-blush {
+  background-color: #F0E5E2;
+  background-image: radial-gradient(rgba(184, 134, 136, 0.08) 0.75px, transparent 0.75px);
+  background-size: 16px 16px;
+}
+
+.paper-dots {
+  background-color: #FCF8F3;
+  background-image: radial-gradient(rgba(132, 120, 110, 0.24) 1.1px, transparent 1.1px);
+  background-size: 18px 18px;
+}
+
+.paper-lined {
+  background-color: #FFFDF9;
+  background-image: linear-gradient(to bottom, transparent 27px, rgba(101, 178, 214, 0.22) 28px);
+  background-size: 100% 28px;
+}
+
+/* Hòa trộn nền trắng cho ảnh JPG sticker/phụ kiện/hoa */
+.asset-blend {
+  mix-blend-mode: multiply;
+}
+
+/* Thanh cuộn tinh gọn */
+.soft-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.soft-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.soft-scroll::-webkit-scrollbar-thumb {
+  background: rgba(132, 120, 110, 0.24);
+  border-radius: 9999px;
+}
+.soft-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(132, 120, 110, 0.4);
+}
+
+@keyframes cd-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cd-spinning {
+  animation: cd-spin 9s linear infinite;
+}
+
+@keyframes page-turn-next {
+  0% {
+    opacity: 0.35;
+    transform: perspective(1400px) rotateY(-28deg) translateX(26px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1400px) rotateY(0deg) translateX(0) scale(1);
+  }
+}
+
+@keyframes page-turn-prev {
+  0% {
+    opacity: 0.35;
+    transform: perspective(1400px) rotateY(28deg) translateX(-26px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1400px) rotateY(0deg) translateX(0) scale(1);
+  }
+}
+
+.animate-page-next {
+  transform-origin: left center;
+  animation: page-turn-next 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-page-prev {
+  transform-origin: left center;
+  animation: page-turn-prev 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}

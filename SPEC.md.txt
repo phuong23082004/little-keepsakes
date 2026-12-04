@@ -1,0 +1,32 @@
+# Little Keepsakes — Product & UI Specification
+
+## 1. Visual Identity & Theme
+- **Brand:** `little keepsakes` (Digital scrapbook / guestbook web app)
+- **Color Palette:**
+  - Warm Cream / Paper base: `#F2E4D9`
+  - Icy Pastel Blue accent/backdrop: `#DCECEE`
+  - Sky Blue primary CTA & active state: `#65B2D6`
+- **Typography:** Handwritten script display/notes (`Caveat`) paired with clean sans-serif UI controls.
+- **UI Reference:** UI screenshots live in `design-refs/` (`01` to `10`).
+
+## 2. Assets & Media Structure
+- Real assets live in `public/assets/` (or `assets/`):
+  - `mascots/`: 3 core characters (`chiikawa.png`, `usagi.png`, `hachiware.png`)
+  - `accessories/`: Individual accessory images (hats, glasses, bows, etc.) shown directly as visual thumbnails for mix-and-match preview
+  - `stickers/`: Pre-made stickers + user-drawn doodle stickers
+  - `flowers/`: Floral decorative items
+- Support clean blending/transparency on canvas and accurate PNG export without broken asset paths.
+
+## 3. Core User Flows & Permissions
+1. **Solo Creator (No Login Required):** Decorate a 3:4 scrapbook page, attach SoundCloud music, and download/export PNG directly.
+2. **Friend Link Submission (No Login Required):** Open a book's share link, decorate a page, configure SoundCloud disc music, and submit to the book owner while keeping other friends' entries hidden.
+3. **Book Owner (Auth Required):** Sign up / sign in, manage books, copy share link / generate QR code, read entries **one single page at a time** (with subtle left spine edge, previous/next controls, PNG download, delete entry), and listen to the compact SoundCloud spinning CD widget placed beside the page.
+
+## 4. Editor & Music Requirements
+- **Desktop Editor:** Left tool panel (`Paper & Text`, `Mascots & Accessories`, `Stickers & Doodle`, `Photo Upload` with Polaroid / washi tape / rounded frames) + Right interactive 3:4 canvas (drag, resize, rotate, layer order, delete).
+- **Mobile Editor:** Vertical stack (3:4 canvas on top, tool tabs below) with **double-tap** to place items onto the page.
+- **SoundCloud CD Popup & Corner Widget:** Minimalist white square CD player with spinning disc, tonearm, SoundCloud URL input, custom circular disc cover upload, editable track title, and Play/Pause control.
+- **Persistence:** Store page state as structured JSON + uploaded image references on an always-active backend/database that does not auto-pause/sleep during idle periods.
+## 5. Localization & Language
+- **UI Language:** 100% Vietnamese across all visible UI text, buttons, tab labels, form placeholders, helper hints, modal copy, and status messages.
+- Keep proper/brand names intact only when appropriate (`Chiikawa`, `Usagi`, `Hachiware`, `SoundCloud`, `Polaroid`, `Caveat`, and user-created book titles), while translating all interface labels and prompts into natural Vietnamese.
