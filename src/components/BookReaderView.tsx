@@ -115,9 +115,11 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
 
       const prevMusicUrl = entries[currentIdx]?.music?.url ?? null;
       const nextMusicUrl = entries[nextIdx]?.music?.url ?? null;
-      if (prevMusicUrl !== nextMusicUrl) {
+      if (!nextMusicUrl) {
         setIsPlaying(false);
-        setMusicStatus(nextMusicUrl ? 'Sẵn sàng phát' : '');
+        setMusicStatus('');
+      } else if (prevMusicUrl !== nextMusicUrl && !isPlaying) {
+        setMusicStatus('Sẵn sàng phát');
       }
 
       const prefersReducedMotion =
@@ -136,9 +138,9 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
       flipTimerRef.current = window.setTimeout(() => {
         flipTimerRef.current = null;
         setFlipState(null);
-      }, 590);
+      }, 740);
     },
-    [currentIdx, entries]
+    [currentIdx, entries, isPlaying]
   );
 
   // Hỗ trợ phím mũi tên Trái / Phải để lật trang
@@ -367,7 +369,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                           {flipState && (
                             <div
                               aria-hidden="true"
-                              className={`pointer-events-none absolute inset-0 rounded-[4px] bg-gradient-to-r from-[#433A33]/25 via-[#433A33]/10 to-transparent z-20 ${
+                              className={`pointer-events-none absolute inset-0 rounded-[4px] bg-gradient-to-r from-[#433A33]/[0.22] via-[#433A33]/[0.14] to-transparent z-20 ${
                                 flipState.dir === 'next'
                                   ? 'animate-book-under-reveal'
                                   : 'animate-book-under-cover'
@@ -394,8 +396,8 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                               : 'animate-book-flip-prev'
                           }`}
                         >
-                          {/* Mặt trước tờ giấy */}
-                          <div className="book-leaf-face absolute inset-0 rounded-[4px] shadow-[0_14px_30px_rgba(67,58,51,0.22)]">
+                          {/* Mặt trước tờ giấy kèm ánh cong & bóng mềm dọc nếp lật */}
+                          <div className="book-leaf-face absolute inset-0 rounded-[4px] shadow-[0_14px_30px_rgba(67,58,51,0.20)] overflow-hidden">
                             <div
                               aria-hidden="true"
                               className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-gradient-to-r from-[#433A33]/18 via-[#433A33]/6 to-transparent border-r border-[#433A33]/[0.08] z-20 rounded-l-[4px]"
@@ -411,6 +413,10 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                               onDeleteItem={() => {}}
                               onReorderItem={() => {}}
                               onDropCatalogAsset={() => {}}
+                            />
+                            <div
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-0 z-30 animate-book-leaf-sheen"
                             />
                           </div>
 
@@ -525,9 +531,9 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                 <div className="flex items-center justify-center gap-2.5 w-full sm:w-auto">
                   <button
                     type="button"
-                    disabled={isExporting}
+                    disabled={isExporting || isFlipping}
                     onClick={() => void handleDownloadPng()}
-                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 bg-[#FAF6F2] hover:bg-white disabled:opacity-60 text-xs sm:text-sm font-medium text-[#433A33] px-4 py-2.5 rounded-full border border-[#E2D6CA] shadow-2xs cursor-pointer transition-colors"
+                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 bg-[#FAF6F2] hover:bg-white disabled:opacity-60 text-xs sm:text-sm font-medium text-[#433A33] px-4 py-2.5 rounded-full border border-[#E2D6CA] shadow-2xs cursor-pointer disabled:cursor-not-allowed transition-colors"
                   >
                     <Download className="w-4 h-4 text-[#65B2D6]" />
                     {isExporting ? 'Đang tải PNG...' : 'Tải trang PNG'}
