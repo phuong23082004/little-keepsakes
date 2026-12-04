@@ -2,16 +2,20 @@
 import {
   ArrowDown,
   ArrowUp,
+  Check,
+  ChevronDown,
   Move,
   Pencil,
   RotateCw,
   Trash2,
 } from 'lucide-react';
-import { FONT_OPTIONS, PAPER_STYLES } from '../data/catalog';
+import { FONT_OPTIONS, INK_COLORS, PAPER_STYLES } from '../data/catalog';
 import type {
   AssetCatalogItem,
   CanvasItem,
   EditorMode,
+  FontChoiceId,
+  InkColorOption,
   ScrapbookPage,
   TextCanvasItem,
 } from '../types/editor';
@@ -58,6 +62,35 @@ function getFontFamily(fontId: TextCanvasItem['font']): string {
   return FONT_OPTIONS.find((f) => f.id === fontId)?.fontFamily ?? '"Mali", "Patrick Hand", cursive';
 }
 
+const SHORT_FONT_LABELS: Record<FontChoiceId, string> = {
+  caveat: 'Mali',
+  dancing: 'Dancing',
+  patrick: 'Patrick',
+  lora: 'Lora',
+  sans: 'Hiện đại',
+};
+
+const TOOLBAR_TEXT_COLORS: InkColorOption[] = [
+  ...INK_COLORS,
+  { id: 'deep-ocean', label: 'Xanh biển đậm', hex: '#2F6A85' },
+  { id: 'mauve', label: 'Hồng mận dịu', hex: '#9C6F71' },
+  { id: 'taupe', label: 'Nâu khói nhẹ', hex: '#84786E' },
+  { id: 'charcoal', label: 'Đen than', hex: '#2A2521' },
+  { id: 'white', label: 'Trắng tinh', hex: '#FFFFFF' },
+];
+
+const QUICK_FONT_SIZES = [14, 18, 24, 32, 44];
+
+function normalizeHexColor(color: string): string {
+  const clean = color.trim();
+  if (/^#[0-9a-f]{6}$/i.test(clean)) return clean;
+  if (/^#[0-9a-f]{3}$/i.test(clean)) {
+    const [, r, g, b] = clean;
+    return `#${r}${r}${g}${g}${b}${b}`;
+  }
+  return '#433A33';
+}
+
 export const ScrapbookCanvas: React.FC<ScrapbookCanvasProps> = ({
   page,
   pageNumber,
@@ -71,10 +104,28 @@ export const ScrapbookCanvas: React.FC<ScrapbookCanvasProps> = ({
   onDropCatalogAsset,
 }) => {
   const pageRef = useRef<HTMLDivElement | null>(null);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
   const interactionRef = useRef<InteractionState | null>(null);
+  const pendingStyleCommitIdRef = useRef<string | null>(null);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const [activeTextPopover, setActiveTextPopover] = useState<'font' | 'size' | 'color' | null>(
+    null
+  );
   const [isDragOver, setIsDragOver] = useState(false);
   const [canvasWidth, setCanvasWidth] = useState(460);
+
+  const commitPendingStyle = React.useCallback(() => {
+    const pendingId = pendingStyleCommitIdRef.current;
+    if (pendingId) {
+      pendingStyleCommitIdRef.current = null;
+      onUpdateItem(pendingId, {}, true);
+    }
+  }, [onUpdateItem]);
+
+  const toggleTextPopover = (next: 'font' | 'size' | 'color') => {
+    commitPendingStyle();
+    setActiveTextPopover((cur) => (cur === next ? null : next));
+  };
 
   useEffect(() => {
     const el = pageRef.current;
@@ -97,12 +148,31 @@ export const ScrapbookCanvas: React.FC<ScrapbookCanvasProps> = ({
     ? page.items.find((item) => item.id === selectedId) ?? null
     : null;
 
-  // Khi chuyển sang Xem trước thì bỏ chọn & thoát chế độ sửa chữ
+  // Khi chuyển sang Xem trước hoặc đổi phần tử chọn thì đóng popup chỉnh chữ
   useEffect(() => {
     if (!isEditMode) {
+      commitPendingStyle();
       setEditingTextId(null);
+      setActiveTextPopover(null);
     }
-  }, [isEditMode]);
+  }, [isEditMode, commitPendingStyle]);
+
+  useEffect(() => {
+    commitPendingStyle();
+    setActiveTextPopover(null);
+  }, [selectedId, commitPendingStyle]);
+
+  useEffect(() => {
+    if (!activeTextPopover) return;
+    const handleOutsidePointerDown = (e: PointerEvent) => {
+      if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
+        commitPendingStyle();
+        setActiveTextPopover(null);
+      }
+    };
+    window.addEventListener('pointerdown', handleOutsidePointerDown);
+    return () => window.removeEventListener('pointerdown', handleOutsidePointerDown);
+  }, [activeTextPopover, commitPendingStyle]);
 
   // Xử lý kéo thả / phóng to thu nhỏ / xoay góc bằng Pointer Events (chuột + cảm ứng)
   useEffect(() => {
@@ -183,12 +253,25 @@ export const ScrapbookCanvas: React.FC<ScrapbookCanvasProps> = ({
         e.preventDefault();
         onDeleteItem(selectedId);
       } else if (e.key === 'Escape') {
-        onSelect(null);
+        if (activeTextPopover) {
+          commitPendingStyle();
+          setActiveTextPopover(null);
+        } else {
+          onSelect(null);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isEditMode, selectedId, editingTextId, onDeleteItem, onSelect]);
+  }, [
+    isEditMode,
+    selectedId,
+    editingTextId,
+    activeTextPopover,
+    commitPendingStyle,
+    onDeleteItem,
+    onSelect,
+  ]);
 
   const startDrag = (e: React.PointerEvent, item: CanvasItem) => {
     if (!isEditMode || editingTextId === item.id) return;
@@ -259,73 +342,301 @@ export const ScrapbookCanvas: React.FC<ScrapbookCanvasProps> = ({
     <div className="relative flex flex-col items-center">
       {/* Thanh công cụ nổi cho phần tử đang chọn (Desktop + Mobile) */}
       {isEditMode && (
-        <div className="mb-2.5 h-9 flex items-center justify-center">
+        <div
+          ref={toolbarRef}
+          className="relative z-40 mb-2.5 min-h-9 flex items-center justify-center max-w-full"
+        >
           {selectedItem ? (
-            <div className="inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-2.5 py-1 shadow-sm border border-[#E6DCD3] text-xs text-[#433A33]">
-              <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-[#84786E] font-medium">
-                <Move className="w-3.5 h-3.5" />
-                Kéo
-              </span>
-              <span className="hidden sm:inline-block w-px h-4 bg-[#EAE0D7]" />
+            <>
+              <div className="inline-flex flex-wrap items-center justify-center gap-0.5 sm:gap-1 rounded-2xl sm:rounded-full bg-white/95 backdrop-blur px-2 sm:px-2.5 py-1 shadow-sm border border-[#E6DCD3] text-xs text-[#433A33] max-w-[94vw]">
+                <span className="hidden md:inline-flex items-center gap-1 px-1.5 py-0.5 text-[#84786E] font-medium">
+                  <Move className="w-3.5 h-3.5" />
+                  Kéo
+                </span>
+                <span className="hidden md:inline-block w-px h-4 bg-[#EAE0D7]" />
 
-              <button
-                type="button"
-                onClick={() =>
-                  onUpdateItem(selectedItem.id, {
-                    rotation: (selectedItem.rotation + 15) % 360,
-                  })
-                }
-                title="Xoay thêm 15°"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-full hover:bg-[#DCECEE]/60 transition-colors cursor-pointer"
-              >
-                <RotateCw className="w-3.5 h-3.5 text-[#433A33]" />
-                <span className="tabular-nums font-medium">{selectedItem.rotation}°</span>
-              </button>
+                {selectedItem.type === 'text' && (
+                  <>
+                    {/* Đổi font chữ */}
+                    <button
+                      type="button"
+                      onClick={() => toggleTextPopover('font')}
+                      title="Đổi kiểu chữ viết tay"
+                      style={{ fontFamily: getFontFamily(selectedItem.font) }}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full transition-colors cursor-pointer ${
+                        activeTextPopover === 'font'
+                          ? 'bg-[#DCECEE] text-[#2F6A85] font-semibold'
+                          : 'hover:bg-[#DCECEE]/60 text-[#433A33]'
+                      }`}
+                    >
+                      <span className="text-[13px] leading-none">
+                        {SHORT_FONT_LABELS[selectedItem.font]}
+                      </span>
+                      <ChevronDown className="w-3 h-3 text-[#84786E]" />
+                    </button>
 
-              {selectedItem.type === 'text' && (
-                <>
-                  <span className="w-px h-4 bg-[#EAE0D7]" />
-                  <button
-                    type="button"
-                    onClick={() => setEditingTextId(selectedItem.id)}
-                    title="Sửa nội dung chữ"
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-full hover:bg-[#DCECEE]/60 transition-colors cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5 text-[#65B2D6]" />
-                    <span className="hidden sm:inline">Sửa chữ</span>
-                  </button>
-                </>
+                    <span className="w-px h-4 bg-[#EAE0D7]" />
+
+                    {/* Giảm / Tăng cỡ chữ */}
+                    <div className="inline-flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateItem(selectedItem.id, {
+                            fontSize: Math.max(10, selectedItem.fontSize - 2),
+                          })
+                        }
+                        title="Giảm cỡ chữ (A-)"
+                        className="px-1.5 py-1 rounded-full hover:bg-[#DCECEE]/60 font-semibold text-[11px] text-[#433A33] cursor-pointer"
+                      >
+                        A-
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleTextPopover('size')}
+                        title="Chỉnh nhanh cỡ chữ"
+                        className={`px-1.5 py-0.5 rounded-full tabular-nums text-[11px] font-medium transition-colors cursor-pointer ${
+                          activeTextPopover === 'size'
+                            ? 'bg-[#DCECEE] text-[#2F6A85]'
+                            : 'hover:bg-[#F2E4D9]/80 text-[#6E6259]'
+                        }`}
+                      >
+                        {selectedItem.fontSize}px
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateItem(selectedItem.id, {
+                            fontSize: Math.min(72, selectedItem.fontSize + 2),
+                          })
+                        }
+                        title="Tăng cỡ chữ (A+)"
+                        className="px-1.5 py-1 rounded-full hover:bg-[#DCECEE]/60 font-semibold text-[11px] text-[#433A33] cursor-pointer"
+                      >
+                        A+
+                      </button>
+                    </div>
+
+                    <span className="w-px h-4 bg-[#EAE0D7]" />
+
+                    {/* Đổi màu chữ */}
+                    <button
+                      type="button"
+                      onClick={() => toggleTextPopover('color')}
+                      title="Đổi màu sắc chữ"
+                      className={`inline-flex items-center gap-1 px-1.5 py-1 rounded-full transition-colors cursor-pointer ${
+                        activeTextPopover === 'color'
+                          ? 'bg-[#DCECEE] text-[#2F6A85]'
+                          : 'hover:bg-[#DCECEE]/60'
+                      }`}
+                    >
+                      <span
+                        style={{ backgroundColor: selectedItem.color }}
+                        className="w-3.5 h-3.5 rounded-full border border-[#433A33]/25 shadow-2xs shrink-0"
+                      />
+                      <span className="hidden md:inline text-[11px] font-medium text-[#6E6259]">
+                        Màu
+                      </span>
+                    </button>
+
+                    <span className="w-px h-4 bg-[#EAE0D7]" />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTextPopover(null);
+                        setEditingTextId(selectedItem.id);
+                      }}
+                      title="Sửa nội dung chữ"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-full hover:bg-[#DCECEE]/60 transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5 text-[#65B2D6]" />
+                      <span className="hidden sm:inline">Sửa chữ</span>
+                    </button>
+
+                    <span className="w-px h-4 bg-[#EAE0D7]" />
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateItem(selectedItem.id, {
+                      rotation: (selectedItem.rotation + 15) % 360,
+                    })
+                  }
+                  title="Xoay thêm 15°"
+                  className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-full hover:bg-[#DCECEE]/60 transition-colors cursor-pointer"
+                >
+                  <RotateCw className="w-3.5 h-3.5 text-[#433A33]" />
+                  <span className="tabular-nums font-medium">{selectedItem.rotation}°</span>
+                </button>
+
+                <span className="w-px h-4 bg-[#EAE0D7]" />
+                <button
+                  type="button"
+                  onClick={() => onReorderItem(selectedItem.id, 'up')}
+                  title="Đưa lên lớp trên"
+                  className="p-1.5 rounded-full hover:bg-[#DCECEE]/60 transition-colors cursor-pointer"
+                >
+                  <ArrowUp className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onReorderItem(selectedItem.id, 'down')}
+                  title="Đưa xuống lớp dưới"
+                  className="p-1.5 rounded-full hover:bg-[#DCECEE]/60 transition-colors cursor-pointer"
+                >
+                  <ArrowDown className="w-3.5 h-3.5" />
+                </button>
+
+                <span className="w-px h-4 bg-[#EAE0D7]" />
+                <button
+                  type="button"
+                  onClick={() => onDeleteItem(selectedItem.id)}
+                  title="Xóa khỏi trang"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[#C45E5E] hover:bg-[#FCEAEA] transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline font-medium">Xóa</span>
+                </button>
+              </div>
+
+              {/* Popover gọn mở ngay dưới thanh công cụ cho chữ */}
+              {selectedItem.type === 'text' && activeTextPopover === 'font' && (
+                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1.5 w-64 bg-[#FAF6F2] rounded-2xl border border-[#E5D9CE] shadow-[0_12px_30px_rgba(67,58,51,0.16)] p-1.5 z-50">
+                  <p className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#84786E]">
+                    Chọn kiểu chữ
+                  </p>
+                  <div className="space-y-0.5">
+                    {FONT_OPTIONS.map((font) => {
+                      const active = selectedItem.font === font.id;
+                      return (
+                        <button
+                          key={font.id}
+                          type="button"
+                          onClick={() => {
+                            onUpdateItem(selectedItem.id, { font: font.id });
+                            setActiveTextPopover(null);
+                          }}
+                          style={{ fontFamily: font.fontFamily }}
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-[15px] transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#DCECEE] text-[#2F6A85] font-semibold'
+                              : 'text-[#433A33] hover:bg-[#F2E4D9]/70'
+                          }`}
+                        >
+                          <span className="truncate">{font.label}</span>
+                          {active && <Check className="w-3.5 h-3.5 text-[#2F6A85] shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
 
-              <span className="w-px h-4 bg-[#EAE0D7]" />
-              <button
-                type="button"
-                onClick={() => onReorderItem(selectedItem.id, 'up')}
-                title="Đưa lên lớp trên"
-                className="p-1.5 rounded-full hover:bg-[#DCECEE]/60 transition-colors cursor-pointer"
-              >
-                <ArrowUp className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onReorderItem(selectedItem.id, 'down')}
-                title="Đưa xuống lớp dưới"
-                className="p-1.5 rounded-full hover:bg-[#DCECEE]/60 transition-colors cursor-pointer"
-              >
-                <ArrowDown className="w-3.5 h-3.5" />
-              </button>
+              {selectedItem.type === 'text' && activeTextPopover === 'size' && (
+                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1.5 w-64 bg-[#FAF6F2] rounded-2xl border border-[#E5D9CE] shadow-[0_12px_30px_rgba(67,58,51,0.16)] p-3 z-50 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[#433A33]">Cỡ chữ</span>
+                    <span className="tabular-nums font-semibold text-[#2F6A85]">
+                      {selectedItem.fontSize}px
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    aria-label="Thanh trượt cỡ chữ"
+                    min={10}
+                    max={72}
+                    step={1}
+                    value={selectedItem.fontSize}
+                    onChange={(e) => {
+                      pendingStyleCommitIdRef.current = selectedItem.id;
+                      onUpdateItem(
+                        selectedItem.id,
+                        { fontSize: Number(e.target.value) },
+                        false
+                      );
+                    }}
+                    onPointerUp={commitPendingStyle}
+                    onKeyUp={commitPendingStyle}
+                    onBlur={commitPendingStyle}
+                    className="w-full accent-[#65B2D6] cursor-pointer"
+                  />
+                  <div className="flex items-center justify-between gap-1">
+                    {QUICK_FONT_SIZES.map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => onUpdateItem(selectedItem.id, { fontSize: sz })}
+                        className={`flex-1 py-1 rounded-lg text-[11px] font-medium tabular-nums cursor-pointer transition-colors ${
+                          selectedItem.fontSize === sz
+                            ? 'bg-[#65B2D6] text-white'
+                            : 'bg-white border border-[#E5D9CE] text-[#6E6259] hover:bg-[#DCECEE]/50'
+                        }`}
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-              <span className="w-px h-4 bg-[#EAE0D7]" />
-              <button
-                type="button"
-                onClick={() => onDeleteItem(selectedItem.id)}
-                title="Xóa khỏi trang"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[#C45E5E] hover:bg-[#FCEAEA] transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline font-medium">Xóa</span>
-              </button>
-            </div>
+              {selectedItem.type === 'text' && activeTextPopover === 'color' && (
+                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1.5 w-60 bg-[#FAF6F2] rounded-2xl border border-[#E5D9CE] shadow-[0_12px_30px_rgba(67,58,51,0.16)] p-3 z-50 space-y-2.5">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[#84786E]">
+                    Màu sắc chữ
+                  </p>
+                  <div className="grid grid-cols-5 gap-2">
+                    {TOOLBAR_TEXT_COLORS.map((c) => {
+                      const active = selectedItem.color.toLowerCase() === c.hex.toLowerCase();
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          title={c.label}
+                          onClick={() => onUpdateItem(selectedItem.id, { color: c.hex })}
+                          style={{ backgroundColor: c.hex }}
+                          className={`w-8 h-8 rounded-full border border-[#433A33]/15 transition-transform cursor-pointer flex items-center justify-center ${
+                            active
+                              ? 'scale-110 ring-2 ring-[#65B2D6] ring-offset-2 ring-offset-[#FAF6F2]'
+                              : 'hover:scale-105'
+                          }`}
+                        >
+                          {active && (
+                            <Check
+                              className={`w-3.5 h-3.5 ${
+                                c.hex.toUpperCase() === '#FFFFFF' ? 'text-[#433A33]' : 'text-white'
+                              }`}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <label className="pt-2 border-t border-[#E8DDD3] flex items-center justify-between gap-2 text-xs text-[#433A33] cursor-pointer">
+                    <span className="font-medium">Chọn màu tự do</span>
+                    <span className="inline-flex items-center gap-1.5 bg-white border border-[#E2D6CA] rounded-lg px-2 py-1">
+                      <input
+                        type="color"
+                        aria-label="Chọn màu chữ tự do"
+                        value={normalizeHexColor(selectedItem.color)}
+                        onChange={(e) => {
+                          pendingStyleCommitIdRef.current = selectedItem.id;
+                          onUpdateItem(selectedItem.id, { color: e.target.value }, false);
+                        }}
+                        onBlur={commitPendingStyle}
+                        className="w-5 h-5 p-0 border-0 bg-transparent cursor-pointer"
+                      />
+                      <span className="text-[10.5px] font-mono text-[#6E6259] uppercase">
+                        {normalizeHexColor(selectedItem.color)}
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              )}
+            </>
           ) : (
             <span className="text-[11px] sm:text-xs text-[#6E7D82] bg-white/60 px-3 py-1 rounded-full border border-white/80">
               Chọn một mục trên trang để kéo, phóng to/thu nhỏ, xoay hoặc xóa
