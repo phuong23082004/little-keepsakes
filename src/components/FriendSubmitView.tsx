@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -89,6 +89,7 @@ export const FriendSubmitView: React.FC<FriendSubmitViewProps> = ({
   const [alreadySubmittedBefore, setAlreadySubmittedBefore] = useState(false);
   const [isEditingExisting, setIsEditingExisting] = useState(false);
   const [previewPlaying, setPreviewPlaying] = useState(false);
+  const pendingBeforeRef = useRef<ScrapbookPage | null>(null);
 
   // Tải thông tin cuốn sổ công khai theo slug & kiểm tra xem bạn này đã gửi 1 trang chưa
   useEffect(() => {
@@ -272,7 +273,6 @@ export const FriendSubmitView: React.FC<FriendSubmitViewProps> = ({
     onNotify('Đã thêm ảnh kỷ niệm lên trang');
   };
 
-  const pendingBeforeRef = React.useRef<ScrapbookPage | null>(null);
   const handleUpdateItem = (
     id: string,
     patch: Partial<CanvasItem>,
