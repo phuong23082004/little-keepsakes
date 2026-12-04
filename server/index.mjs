@@ -1617,12 +1617,19 @@ const server = http.createServer(async (req, res) => {
         fs.existsSync(candidate) &&
         fs.statSync(candidate).isFile()
       ) {
-        serveStaticFile(res, candidate);
+        const isHtml = path.extname(candidate).toLowerCase() === '.html';
+        const isHashedBundle = /^assets\/.+\.(js|css)$/i.test(rel);
+        const cacheControl = isHtml
+          ? 'no-store, no-cache, must-revalidate'
+          : isHashedBundle
+            ? 'public, max-age=31536000, immutable'
+            : 'public, max-age=3600';
+        serveStaticFile(res, candidate, cacheControl);
         return;
       }
       const indexHtml = path.join(DIST_DIR, 'index.html');
       if (fs.existsSync(indexHtml)) {
-        serveStaticFile(res, indexHtml, 'no-cache');
+        serveStaticFile(res, indexHtml, 'no-store, no-cache, must-revalidate');
         return;
       }
     }
