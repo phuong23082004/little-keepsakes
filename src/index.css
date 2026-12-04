@@ -98,12 +98,12 @@
 }
 
 .book-3d-stage {
-  perspective: 1500px;
-  perspective-origin: 42% 48%;
+  perspective: 1450px;
+  perspective-origin: 48% 35%;
 }
 
 .book-leaf {
-  transform-origin: left center;
+  transform-origin: 44% 0%;
   transform-style: preserve-3d;
   will-change: transform, opacity;
 }
@@ -116,58 +116,58 @@
 .book-leaf-back {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  transform: rotateY(180deg);
+  transform: rotateX(180deg);
   background: linear-gradient(
-    to right,
-    #fbf5ef 0%,
-    #f2e4d9 68%,
-    #e2d1c3 94%,
-    #d5c1b0 100%
+    to bottom,
+    #d8c5b5 0%,
+    #e7d7c9 14%,
+    #f2e4d9 48%,
+    #fbf5ef 100%
   );
 }
 
 @keyframes book-flip-next {
   0% {
-    transform: rotateY(0deg) skewY(0deg) scale(1);
+    transform: rotateX(0deg) rotateZ(0deg) skewX(0deg) translateY(0px) scale(1);
     opacity: 1;
   }
   24% {
-    transform: rotateY(-30deg) skewY(-2.4deg) scale(1.012);
+    transform: rotateX(28deg) rotateZ(-2.2deg) skewX(1.8deg) translateY(-6px) scale(1.012);
     opacity: 1;
   }
   54% {
-    transform: rotateY(-76deg) skewY(-3.2deg) scale(1.015);
+    transform: rotateX(78deg) rotateZ(-3.2deg) skewX(2.4deg) translateY(-18px) scale(0.985);
     opacity: 1;
   }
   82% {
-    transform: rotateY(-110deg) skewY(-1.2deg) scale(0.99);
-    opacity: 0.72;
+    transform: rotateX(114deg) rotateZ(-1.6deg) skewX(1deg) translateY(-28px) scale(0.955);
+    opacity: 0.65;
   }
   100% {
-    transform: rotateY(-128deg) skewY(0deg) scale(0.975);
+    transform: rotateX(130deg) rotateZ(0deg) skewX(0deg) translateY(-34px) scale(0.935);
     opacity: 0;
   }
 }
 
 @keyframes book-flip-prev {
   0% {
-    transform: rotateY(-122deg) skewY(1.6deg) scale(0.975);
+    transform: rotateX(124deg) rotateZ(-1.6deg) skewX(1.2deg) translateY(-30px) scale(0.945);
     opacity: 0;
   }
   22% {
-    transform: rotateY(-86deg) skewY(2.8deg) scale(1.012);
+    transform: rotateX(82deg) rotateZ(-2.6deg) skewX(2deg) translateY(-16px) scale(0.99);
     opacity: 0.94;
   }
   58% {
-    transform: rotateY(-30deg) skewY(1.6deg) scale(1.01);
+    transform: rotateX(26deg) rotateZ(-1.2deg) skewX(0.9deg) translateY(-4px) scale(1.01);
     opacity: 1;
   }
-  85% {
-    transform: rotateY(-5deg) skewY(0.3deg) scale(1.002);
+  84% {
+    transform: rotateX(5deg) rotateZ(-0.2deg) skewX(0.2deg) translateY(0px) scale(1.002);
     opacity: 1;
   }
   100% {
-    transform: rotateY(0deg) skewY(0deg) scale(1);
+    transform: rotateX(0deg) rotateZ(0deg) skewX(0deg) translateY(0px) scale(1);
     opacity: 1;
   }
 }
@@ -204,35 +204,35 @@
     opacity: 0.85;
   }
   100% {
-    opacity: 0.75;
+    opacity: 0.72;
   }
 }
 
 .animate-book-flip-next {
-  animation: book-flip-next 720ms cubic-bezier(0.25, 0.85, 0.3, 1) forwards;
+  animation: book-flip-next 700ms cubic-bezier(0.22, 0.85, 0.3, 1) forwards;
 }
 
 .animate-book-flip-prev {
-  animation: book-flip-prev 720ms cubic-bezier(0.25, 0.85, 0.3, 1) forwards;
+  animation: book-flip-prev 700ms cubic-bezier(0.22, 0.85, 0.3, 1) forwards;
 }
 
 .animate-book-leaf-sheen {
   background: linear-gradient(
-    to right,
-    rgba(67, 58, 51, 0.16) 0%,
-    rgba(255, 255, 255, 0.24) 24%,
-    rgba(67, 58, 51, 0.06) 54%,
-    rgba(67, 58, 51, 0.20) 100%
+    168deg,
+    rgba(67, 58, 51, 0.10) 0%,
+    rgba(255, 255, 255, 0.24) 36%,
+    rgba(67, 58, 51, 0.08) 68%,
+    rgba(67, 58, 51, 0.18) 100%
   );
-  animation: book-leaf-sheen 720ms cubic-bezier(0.25, 0.85, 0.3, 1) forwards;
+  animation: book-leaf-sheen 700ms cubic-bezier(0.22, 0.85, 0.3, 1) forwards;
 }
 
 .animate-book-under-reveal {
-  animation: book-under-reveal 720ms cubic-bezier(0.25, 0.85, 0.3, 1) forwards;
+  animation: book-under-reveal 700ms cubic-bezier(0.22, 0.85, 0.3, 1) forwards;
 }
 
 .animate-book-under-cover {
-  animation: book-under-cover 720ms cubic-bezier(0.25, 0.85, 0.3, 1) forwards;
+  animation: book-under-cover 700ms cubic-bezier(0.22, 0.85, 0.3, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

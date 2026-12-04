@@ -138,7 +138,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
       flipTimerRef.current = window.setTimeout(() => {
         flipTimerRef.current = null;
         setFlipState(null);
-      }, 740);
+      }, 720);
     },
     [currentIdx, entries, isPlaying]
   );
@@ -369,7 +369,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                           {flipState && (
                             <div
                               aria-hidden="true"
-                              className={`pointer-events-none absolute inset-0 rounded-[4px] bg-gradient-to-r from-[#433A33]/[0.22] via-[#433A33]/[0.14] to-transparent z-20 ${
+                              className={`pointer-events-none absolute inset-0 rounded-[4px] bg-gradient-to-t from-[#433A33]/[0.18] via-[#433A33]/[0.12] to-transparent z-20 ${
                                 flipState.dir === 'next'
                                   ? 'animate-book-under-reveal'
                                   : 'animate-book-under-cover'
@@ -380,7 +380,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                       );
                     })()}
 
-                    {/* Tờ giấy 3D lật quanh gáy trái */}
+                    {/* Tờ giấy 3D lật hất từ mép dưới vòng lên trên */}
                     {flipState && (() => {
                       const leafIdx =
                         flipState.dir === 'next' ? flipState.fromIdx : flipState.toIdx;
@@ -396,8 +396,8 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                               : 'animate-book-flip-prev'
                           }`}
                         >
-                          {/* Mặt trước tờ giấy kèm ánh cong & bóng mềm dọc nếp lật */}
-                          <div className="book-leaf-face absolute inset-0 rounded-[4px] shadow-[0_14px_30px_rgba(67,58,51,0.20)] overflow-hidden">
+                          {/* Mặt trước tờ giấy kèm ánh cong & bóng mềm dọc mép lật */}
+                          <div className="book-leaf-face absolute inset-0 rounded-[4px] shadow-[0_16px_32px_rgba(67,58,51,0.18)] overflow-hidden">
                             <div
                               aria-hidden="true"
                               className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-gradient-to-r from-[#433A33]/18 via-[#433A33]/6 to-transparent border-r border-[#433A33]/[0.08] z-20 rounded-l-[4px]"
@@ -420,12 +420,12 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                             />
                           </div>
 
-                          {/* Mặt sau tờ giấy (#F2E4D9 kèm bóng đổ dọc mép gáy) */}
+                          {/* Mặt sau tờ giấy (#F2E4D9 kèm bóng đổ dọc mép trên/dưới khi lật lên) */}
                           <div
                             aria-hidden="true"
-                            className="book-leaf-back absolute inset-0 rounded-[4px] border border-[#DFD1C4] shadow-[0_14px_30px_rgba(67,58,51,0.18)] overflow-hidden"
+                            className="book-leaf-back absolute inset-0 rounded-[4px] border border-[#DFD1C4] shadow-[0_14px_30px_rgba(67,58,51,0.16)] overflow-hidden"
                           >
-                            <div className="absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-[#433A33]/18 via-[#433A33]/6 to-transparent" />
+                            <div className="absolute inset-x-0 top-0 h-7 bg-gradient-to-b from-[#433A33]/18 via-[#433A33]/6 to-transparent" />
                             <div className="absolute inset-4 rounded border border-dashed border-[#433A33]/10" />
                           </div>
                         </div>
