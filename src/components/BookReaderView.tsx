@@ -207,9 +207,18 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
           </span>
           <span className="hidden lg:inline-block h-5 w-px bg-[#E3D6CA]" />
           <div className="min-w-0">
-            <h1 className="font-script text-2xl sm:text-[26px] font-bold text-[#433A33] truncate leading-tight">
-              {book.title}
-            </h1>
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="font-script text-2xl sm:text-[26px] font-bold text-[#433A33] truncate leading-tight">
+                {book.title}
+              </h1>
+              {(book.id.startsWith('book-example-') ||
+                book.id.startsWith('book-summer') ||
+                book.title.startsWith('Sổ ví dụ')) && (
+                <span className="shrink-0 bg-[#F2E4D9] text-[#9C6F71] border border-[#E5D5C8] text-[10.5px] font-semibold px-2 py-0.5 rounded-full">
+                  Sổ ví dụ tham khảo
+                </span>
+              )}
+            </div>
             <p className="hidden sm:block text-[11px] text-[#84786E] truncate">
               {book.subtitle}
             </p>

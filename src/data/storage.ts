@@ -55,54 +55,28 @@ function createStarterBundleForOwner(
   ownerName: string
 ): { books: KeepsakeBook[]; entries: FriendEntry[] } {
   const tag = Math.random().toString(36).slice(2, 8);
-  const bookSummerId = `book-summer-${tag}`;
-  const bookLettersId = `book-letters-${tag}`;
-  const bookYouthId = `book-youth-${tag}`;
+  const bookExampleId = `book-example-${tag}`;
   const samplePages = createInitialPages();
 
   const books: KeepsakeBook[] = [
     {
-      id: bookSummerId,
-      slug: `mua-he-con-mai-${tag}`,
+      id: bookExampleId,
+      slug: `so-vi-du-${tag}`,
       ownerId,
       ownerName,
-      title: 'Mùa hè còn mãi.',
-      subtitle: 'Những khoảnh khắc nắng vàng cùng hội bạn thân',
+      title: 'Sổ ví dụ · Mùa hè còn mãi.',
+      subtitle:
+        'Cuốn sổ ví dụ tham khảo — mở để xem thử các mẫu trang, ảnh, hoa, sticker và nhạc SoundCloud',
       backdropColor: '#DCECEE',
       createdAt: '2026-06-15T10:00:00.000Z',
-    },
-    {
-      id: bookLettersId,
-      slug: `nhung-la-thu-gui-ha-${tag}`,
-      ownerId,
-      ownerName,
-      title: 'Những lá thư gửi Hạ',
-      subtitle: 'Cuốn sổ lưu bút sinh nhật đầy ắp yêu thương',
-      backdropColor: '#EFE6DE',
-      createdAt: '2026-08-02T09:00:00.000Z',
-    },
-    {
-      id: bookYouthId,
-      slug: `ky-yeu-thanh-xuan-12a1-${tag}`,
-      ownerId,
-      ownerName,
-      title: 'Kỷ yếu thanh xuân 12A1',
-      subtitle: 'Những ngày cuối cấp đầy tiếng cười dưới sân trường',
-      backdropColor: '#F2E2E4',
-      createdAt: '2026-05-20T08:00:00.000Z',
     },
   ];
 
   const rawEntries = createSeedEntriesRaw(samplePages);
-  const bookIdMap: Record<string, string> = {
-    'book-summer': bookSummerId,
-    'book-letters': bookLettersId,
-    'book-youth': bookYouthId,
-  };
   const entries: FriendEntry[] = rawEntries.map((item, idx) => ({
     ...item,
     id: `entry-${tag}-${idx + 1}`,
-    bookId: bookIdMap[item.bookId] || item.bookId,
+    bookId: bookExampleId,
   }));
 
   return { books, entries };
@@ -676,7 +650,7 @@ function ensureLocalSeedData(): void {
     writeJson(STORAGE_KEYS.ENTRIES, []);
   }
 
-  if (localStorage.getItem(STORAGE_KEYS.SEED_VERSION) !== 'v3-no-demo-owner') {
+  if (localStorage.getItem(STORAGE_KEYS.SEED_VERSION) !== 'v4-single-example-book') {
     const existingOwners = readJson<OwnerAccount[]>(STORAGE_KEYS.OWNERS, []);
     const filteredOwners = existingOwners.filter(
       (o) => o.id !== 'owner-demo' && o.email.toLowerCase() !== 'minhanh@example.com'
@@ -689,12 +663,28 @@ function ensureLocalSeedData(): void {
 
     const existingBooks = readJson<KeepsakeBook[]>(STORAGE_KEYS.BOOKS, []);
     const removedBookIds = new Set(
-      existingBooks.filter((b) => b.ownerId === 'owner-demo').map((b) => b.id)
+      existingBooks
+        .filter(
+          (b) =>
+            b.ownerId === 'owner-demo' ||
+            b.id.startsWith('book-letters-') ||
+            b.id.startsWith('book-youth-')
+        )
+        .map((b) => b.id)
     );
-    writeJson(
-      STORAGE_KEYS.BOOKS,
-      existingBooks.filter((b) => b.ownerId !== 'owner-demo')
-    );
+    const cleanedBooks = existingBooks
+      .filter((b) => !removedBookIds.has(b.id))
+      .map((b) =>
+        b.id.startsWith('book-summer-')
+          ? {
+              ...b,
+              title: 'Sổ ví dụ · Mùa hè còn mãi.',
+              subtitle:
+                'Cuốn sổ ví dụ tham khảo — mở để xem thử các mẫu trang, ảnh, hoa, sticker và nhạc SoundCloud',
+            }
+          : b
+      );
+    writeJson(STORAGE_KEYS.BOOKS, cleanedBooks);
 
     const existingEntries = readJson<FriendEntry[]>(STORAGE_KEYS.ENTRIES, []);
     writeJson(
@@ -702,7 +692,7 @@ function ensureLocalSeedData(): void {
       existingEntries.filter((e) => !removedBookIds.has(e.bookId))
     );
 
-    localStorage.setItem(STORAGE_KEYS.SEED_VERSION, 'v3-no-demo-owner');
+    localStorage.setItem(STORAGE_KEYS.SEED_VERSION, 'v4-single-example-book');
   }
 }
 

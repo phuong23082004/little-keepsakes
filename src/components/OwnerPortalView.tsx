@@ -42,6 +42,11 @@ const BOOK_THEMES = [
   { id: 'blush', label: 'Hồng phấn nhẹ', color: '#F2E2E4' },
 ];
 
+const isExampleBook = (book: Pick<KeepsakeBook, 'id' | 'title'>) =>
+  book.id.startsWith('book-example-') ||
+  book.id.startsWith('book-summer') ||
+  book.title.startsWith('Sổ ví dụ');
+
 export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
   onNavigateSolo,
   onOpenShareLink,
@@ -178,15 +183,9 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
     const previewBooks = [
       {
         id: 'preview-1',
-        title: 'Mùa hè còn mãi.',
-        meta: '12 lưu bút · Những khoảnh khắc nắng vàng',
+        title: 'Sổ ví dụ · Mùa hè còn mãi.',
+        meta: '9 trang mẫu · Những khoảnh khắc nắng vàng để bạn xem thử',
         bg: '#DCECEE',
-      },
-      {
-        id: 'preview-2',
-        title: 'Những lá thư gửi Hạ',
-        meta: '16 lưu bút · Cuốn sổ sinh nhật đầy yêu thương',
-        bg: '#E8E3DC',
       },
     ];
 
@@ -435,7 +434,7 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
                 </button>
               </div>
 
-              {/* 2 thẻ xem trước cuốn sổ */}
+              {/* 1 thẻ xem trước sổ ví dụ + lời mời tạo sổ mới */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {previewBooks.map((pb) => (
                   <div
@@ -447,6 +446,9 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
                         style={{ backgroundColor: pb.bg }}
                         className="h-44 rounded-2xl overflow-hidden flex items-center justify-center relative border border-[#E7DDD4]"
                       >
+                        <span className="absolute top-2.5 left-2.5 bg-[#FAF6F2]/95 text-[#9C6F71] border border-[#E5D5C8] text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full shadow-2xs">
+                          Sổ ví dụ · Tham khảo
+                        </span>
                         <img
                           src="/assets/covers/summer-preview.png"
                           alt={pb.title}
@@ -480,6 +482,22 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
                     </div>
                   </div>
                 ))}
+
+                <button
+                  type="button"
+                  onClick={promptSignIn}
+                  className="bg-[#FAF6F2]/75 hover:bg-[#FAF6F2] rounded-3xl border-2 border-dashed border-[#C7DCE3] p-6 flex flex-col items-center justify-center text-center gap-2 cursor-pointer transition-colors min-h-[260px]"
+                >
+                  <span className="w-11 h-11 rounded-full bg-[#DCECEE] text-[#2F6A85] flex items-center justify-center">
+                    <Plus className="w-5 h-5" />
+                  </span>
+                  <span className="font-handwriting text-2xl font-semibold text-[#433A33]">
+                    Tạo cuốn sổ của riêng bạn
+                  </span>
+                  <span className="text-xs text-[#84786E] max-w-[210px]">
+                    Đăng ký hoặc đăng nhập bên cạnh để tạo cuốn sổ lưu bút thật gửi cho bạn bè.
+                  </span>
+                </button>
               </div>
 
               {/* Thẻ ghi chú dưới (Good memories are better together) */}
@@ -602,6 +620,7 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {books.map((b) => {
               const hasCustomCover = Boolean(b.coverPage && b.id !== 'book-summer' && b.id !== 'book-letters');
+              const isExample = isExampleBook(b);
 
               return (
                 <article
@@ -637,12 +656,22 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
                           className="h-36 w-auto rounded-[2px] shadow-[0_10px_22px_rgba(67,58,51,0.16)] rotate-[2deg] select-none pointer-events-none transition-transform group-hover:scale-105"
                         />
                       )}
+                      {isExample && (
+                        <span className="absolute top-2.5 left-2.5 bg-[#FAF6F2]/95 text-[#9C6F71] border border-[#E5D5C8] text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full shadow-2xs">
+                          Sổ ví dụ · Tham khảo
+                        </span>
+                      )}
                       <span className="absolute top-2.5 right-2.5 bg-white/90 text-[#2F6A85] text-[11px] font-semibold px-2.5 py-0.5 rounded-full shadow-2xs">
                         {b.entryCount} lưu bút
                       </span>
                     </div>
 
                     <div className="mt-3.5 px-1">
+                      {isExample && (
+                        <span className="inline-block text-[10px] font-semibold uppercase tracking-wider text-[#9C6F71] bg-[#F2E4D9]/85 px-2 py-0.5 rounded-full mb-1">
+                          Sổ ví dụ tham khảo
+                        </span>
+                      )}
                       <h2 className="font-script text-[26px] font-bold text-[#433A33] leading-tight">
                         {b.title}
                       </h2>
@@ -673,6 +702,22 @@ export const OwnerPortalView: React.FC<OwnerPortalViewProps> = ({
                 </article>
               );
             })}
+
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(true)}
+              className="bg-[#FAF6F2]/75 hover:bg-[#FAF6F2] rounded-3xl border-2 border-dashed border-[#C7DCE3] p-6 flex flex-col items-center justify-center text-center gap-2.5 cursor-pointer transition-colors min-h-[280px]"
+            >
+              <span className="w-12 h-12 rounded-full bg-[#DCECEE] text-[#2F6A85] flex items-center justify-center">
+                <Plus className="w-6 h-6" />
+              </span>
+              <span className="font-handwriting text-3xl font-semibold text-[#433A33]">
+                Tạo cuốn sổ của riêng bạn
+              </span>
+              <span className="text-xs text-[#84786E] max-w-[230px]">
+                Đặt tên cuốn sổ mới để nhận link chia sẻ và mã QR gửi cho bạn bè viết lưu bút.
+              </span>
+            </button>
           </div>
         )}
 

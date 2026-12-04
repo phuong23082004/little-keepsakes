@@ -225,23 +225,29 @@ function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(derived, expected);
 }
 
-// Xóa tài khoản mẫu cũ (nếu từng tồn tại trên DB cũ) để mọi người dùng bắt buộc tự đăng ký
-async function purgeDemoOwnerAccount() {
+// Xóa tài khoản mẫu cũ và chỉ giữ lại 1 cuốn sổ ví dụ tham khảo cho mỗi người dùng
+async function ensureSingleExampleBookMigration() {
   const done = await db.get("SELECT value FROM meta WHERE key = 'seed_version'");
-  if (done?.value === 'v3-no-demo-owner') return;
+  if (done?.value === 'v4-single-example-book') return;
 
   await db.run(
     "DELETE FROM owners WHERE id = 'owner-demo' OR LOWER(email) = 'minhanh@example.com'"
   );
-  await db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('seed_version', 'v3-no-demo-owner')");
+  await db.run(
+    "DELETE FROM books WHERE id LIKE 'book-letters-%' OR id LIKE 'book-youth-%'"
+  );
+  await db.run(
+    "UPDATE books SET title = 'Sổ ví dụ · Mùa hè còn mãi.', subtitle = 'Cuốn sổ ví dụ tham khảo — mở để xem thử các mẫu trang, ảnh, hoa, sticker và nhạc SoundCloud' WHERE id LIKE 'book-summer-%'"
+  );
+  await db.run(
+    "INSERT OR REPLACE INTO meta (key, value) VALUES ('seed_version', 'v4-single-example-book')"
+  );
 }
 
-// Tạo bộ 3 cuốn sổ mẫu riêng cho chủ sổ mới khi đăng ký tài khoản
+// Tạo duy nhất 1 cuốn sổ ví dụ tham khảo cho chủ sổ mới khi đăng ký tài khoản
 async function seedStarterCatalogForNewOwner(ownerId, ownerName) {
   const tag = crypto.randomBytes(4).toString('hex');
-  const bookSummerId = `book-summer-${tag}`;
-  const bookLettersId = `book-letters-${tag}`;
-  const bookYouthId = `book-youth-${tag}`;
+  const bookExampleId = `book-example-${tag}`;
 
   const sampleBeachSvg = `data:image/svg+xml;utf8,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 320"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#DCECEE"/><stop offset="100%" stop-color="#B8DCEA"/></linearGradient><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#65B2D6"/><stop offset="100%" stop-color="#4A92B5"/></linearGradient><linearGradient id="sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F2E4D9"/><stop offset="100%" stop-color="#E4CDBB"/></linearGradient></defs><rect width="400" height="165" fill="url(#sky)"/><circle cx="315" cy="58" r="24" fill="#FFF7DF" opacity="0.9"/><rect y="160" width="400" height="72" fill="url(#sea)"/><path d="M0 228 Q100 218 200 228 T400 226 L400 320 L0 320 Z" fill="url(#sand)"/><path d="M25 225 Q120 215 215 225 T395 223" stroke="#FFFFFF" stroke-width="3" fill="none" opacity="0.7"/></svg>`
@@ -482,47 +488,21 @@ async function seedStarterCatalogForNewOwner(ownerId, ownerName) {
     {
       sql: bookSql,
       params: [
-        bookSummerId,
-        `mua-he-con-mai-${tag}`,
+        bookExampleId,
+        `so-vi-du-${tag}`,
         ownerId,
         ownerName,
-        'Mùa hè còn mãi.',
-        'Những khoảnh khắc nắng vàng cùng hội bạn thân',
+        'Sổ ví dụ · Mùa hè còn mãi.',
+        'Cuốn sổ ví dụ tham khảo — mở để xem thử các mẫu trang, ảnh, hoa, sticker và nhạc SoundCloud',
         '#DCECEE',
         '2026-06-15T10:00:00.000Z',
-      ],
-    },
-    {
-      sql: bookSql,
-      params: [
-        bookLettersId,
-        `nhung-la-thu-gui-ha-${tag}`,
-        ownerId,
-        ownerName,
-        'Những lá thư gửi Hạ',
-        'Cuốn sổ lưu bút sinh nhật đầy ắp yêu thương',
-        '#EFE6DE',
-        '2026-08-02T09:00:00.000Z',
-      ],
-    },
-    {
-      sql: bookSql,
-      params: [
-        bookYouthId,
-        `ky-yeu-thanh-xuan-12a1-${tag}`,
-        ownerId,
-        ownerName,
-        'Kỷ yếu thanh xuân 12A1',
-        'Những ngày cuối cấp đầy tiếng cười dưới sân trường',
-        '#F2E2E4',
-        '2026-05-20T08:00:00.000Z',
       ],
     },
     {
       sql: entrySql,
       params: [
         `entry-${tag}-1`,
-        bookSummerId,
+        bookExampleId,
         'Thảo Vy',
         'Cảm ơn cậu vì một mùa hè rực rỡ nhất!',
         JSON.stringify({ ...pageOne, id: `page-${tag}-1` }),
@@ -538,7 +518,7 @@ async function seedStarterCatalogForNewOwner(ownerId, ownerName) {
       sql: entrySql,
       params: [
         `entry-${tag}-2`,
-        bookSummerId,
+        bookExampleId,
         'Hoàng Nam',
         'Chúc tụi mình mãi giữ được sự vô tư như bây giờ nhé.',
         JSON.stringify({ ...pageTwo, id: `page-${tag}-2` }),
@@ -554,30 +534,25 @@ async function seedStarterCatalogForNewOwner(ownerId, ownerName) {
       sql: entrySql,
       params: [
         `entry-${tag}-3`,
-        bookLettersId,
+        bookExampleId,
         'Khánh Linh',
-        'Chúc mừng sinh nhật tuổi mới thật nhiều niềm vui!',
+        'Chúc mừng tuổi mới thật nhiều niềm vui và tiếng cười!',
         JSON.stringify({ ...pageThree, id: `page-${tag}-3` }),
         null,
-        '2026-08-03T11:30:00.000Z',
+        '2026-06-18T09:00:00.000Z',
       ],
     },
   ];
 
-  const bookIdMap = {
-    'book-summer': bookSummerId,
-    'book-letters': bookLettersId,
-    'book-youth': bookYouthId,
-  };
   let seq = 3;
   const insertIgnore = {
-    run: (_seedId, rawBookId, senderName, message, pageJson, musicJson, createdAt) => {
+    run: (_seedId, _rawBookId, senderName, message, pageJson, musicJson, createdAt) => {
       seq += 1;
       queuedStatements.push({
         sql: entrySql,
         params: [
           `entry-${tag}-${seq}`,
-          bookIdMap[rawBookId] || rawBookId,
+          bookExampleId,
           senderName,
           message,
           pageJson,
@@ -1017,7 +992,7 @@ async function seedStarterCatalogForNewOwner(ownerId, ownerName) {
 
 async function initDatabase() {
   await ensureSchema();
-  await purgeDemoOwnerAccount();
+  await ensureSingleExampleBookMigration();
 }
 
 function sendJson(res, status, data) {
